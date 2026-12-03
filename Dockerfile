@@ -1,4 +1,4 @@
-# syntax = docker/dockerfile:1.27
+# syntax = docker/dockerfile:1.28
 
 ARG NODE_VERSION=26.13.1-trixie
 
