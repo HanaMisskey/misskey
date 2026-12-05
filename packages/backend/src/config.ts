@@ -430,5 +430,7 @@ function convertRedisOptions(options: RedisOptionsSource, host: string): RedisOp
 			}
 			return false;
 		},
+		// ioredis v6 の既定 (RESP3) ではなく、v5 と同じ RESP2 を既定にする
+		protocol: options.protocol ?? 2,
 	};
 }
