@@ -1,10 +1,14 @@
 # syntax = docker/dockerfile:1.27
 
-ARG NODE_VERSION=26.15.1-trixie
+# The shared Node.js tag is not available yet. Pin the official per-architecture images.
+FROM --platform=linux/amd64 amd64/node:26.15.1-trixie@sha256:56a70499634e0e7e09b3897db7bf739fea987eb1d37084856cf1420f5d8158c4 AS node-amd64
+FROM --platform=linux/arm64 arm64v8/node:26.15.1-trixie@sha256:d8ff4bcba3d39cfb0c5a34fc85ff707cf865624e72a73c07230f368bb579ad1c AS node-arm64
+FROM --platform=linux/amd64 amd64/node:26.15.1-trixie-slim@sha256:8cf60bce16b71bf85b235e5f64d78b7c50cafc8010443995c034c5d62b33126b AS node-slim-amd64
+FROM --platform=linux/arm64 arm64v8/node:26.15.1-trixie-slim@sha256:3f1389bfb6b39d3df0859f58606a2d6757a900a123f58109611a4c5cb18e015c AS node-slim-arm64
 
 # build assets & compile TypeScript
 
-FROM --platform=$BUILDPLATFORM node:${NODE_VERSION} AS native-builder
+FROM --platform=$BUILDPLATFORM node-${BUILDARCH} AS native-builder
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 	--mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -45,7 +49,7 @@ RUN rm -rf .git/
 
 # build native dependencies for target platform
 
-FROM --platform=$TARGETPLATFORM node:${NODE_VERSION} AS target-builder
+FROM --platform=$TARGETPLATFORM node-${TARGETARCH} AS target-builder
 
 RUN apt-get update \
 	&& apt-get install -yqq --no-install-recommends \
@@ -68,7 +72,7 @@ RUN node -e "console.log(JSON.parse(require('node:fs').readFileSync('./package.j
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
 	pnpm i --frozen-lockfile --aggregate-output
 
-FROM --platform=$TARGETPLATFORM node:${NODE_VERSION}-slim AS runner
+FROM --platform=$TARGETPLATFORM node-slim-${TARGETARCH} AS runner
 
 ARG UID="991"
 ARG GID="991"
