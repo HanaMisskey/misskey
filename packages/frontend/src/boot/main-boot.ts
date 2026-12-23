@@ -378,6 +378,7 @@ export async function mainBoot() {
 	// shortcut
 	let safemodeRequestCount = 0;
 	let safemodeRequestTimer: number | null = null;
+	let isDarkModeConfirmShowing = false;
 	const keymap = {
 		'p|n': () => {
 			if ($i == null) return;
@@ -386,9 +387,13 @@ export async function mainBoot() {
 		'd': async () => {
 			const value = !store.s.darkMode;
 			if (prefer.s.syncDeviceDarkMode) {
+				if (isDarkModeConfirmShowing) return;
+				isDarkModeConfirmShowing = true;
 				const { canceled } = await confirm({
 					type: 'question',
 					text: i18n.tsx.switchDarkModeManuallyWhenSyncEnabledConfirm({ x: i18n.ts.syncDeviceDarkMode }),
+				}).finally(() => {
+					isDarkModeConfirmShowing = false;
 				});
 				if (canceled) return;
 
