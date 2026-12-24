@@ -44,7 +44,6 @@ export const federationWidgets = [
 ] as const;
 
 export const moderatorWidgets = [
-	'serverMetric',
 	'jobQueue',
 ] as const satisfies readonly WidgetName[];
 
