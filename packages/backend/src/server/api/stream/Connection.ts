@@ -147,10 +147,6 @@ export default class Connection {
 	public async init() {
 		if (this.user != null) {
 			await this.fetch();
-
-			if (!this.fetchIntervalId) {
-				this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
-			}
 		}
 	}
 
@@ -164,6 +160,11 @@ export default class Connection {
 		this.subscriber.on('broadcast', data => {
 			this.onBroadcastMessage(data);
 		});
+
+		// 接続が成立しないと dispose が呼ばれないため、定期取得は listen で開始する
+		if (this.user != null && !this.fetchIntervalId) {
+			this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
+		}
 	}
 
 	/**
