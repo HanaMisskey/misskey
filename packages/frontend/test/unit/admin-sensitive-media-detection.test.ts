@@ -37,13 +37,13 @@ describe('センシティブ判定設定フォーム', () => {
 	beforeEach(() => {
 		initialMeta = { ...saved };
 		updates.length = 0;
-		fetchMock.doMock(async request => {
-			if (new URL(request.url).pathname === '/api/admin/meta') {
-				return { status: 200, body: JSON.stringify(initialMeta) };
-			}
-			if (new URL(request.url).pathname === '/api/admin/update-meta') {
+		vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+			const request = new Request(input instanceof Request ? input : new URL(input, window.location.href), init);
+			const { pathname } = new URL(request.url);
+			if (pathname === '/api/admin/meta') return Response.json(initialMeta);
+			if (pathname === '/api/admin/update-meta') {
 				updates.push(await request.json());
-				return { status: 204, body: '' };
+				return new Response(null, { status: 204 });
 			}
 			throw new Error(`Unexpected API request: ${request.url}`);
 		});
@@ -51,7 +51,7 @@ describe('センシティブ判定設定フォーム', () => {
 	afterEach(() => {
 		cleanup();
 		popups.value = [];
-		fetchMock.resetMocks();
+		vi.restoreAllMocks();
 	});
 
 	async function renderSecurity() {
