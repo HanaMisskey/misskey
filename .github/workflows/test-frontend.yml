@@ -13,6 +13,7 @@ on:
       - .github/actions/setup-pgdog/**
       - .github/pgdog/**
       - .github/workflows/test-frontend.yml
+      - .github/misskey/configure-test.mjs
       - .github/misskey/test.yml
   pull_request:
     branches-ignore:
@@ -26,6 +27,7 @@ on:
       - .github/actions/setup-pgdog/**
       - .github/pgdog/**
       - .github/workflows/test-frontend.yml
+      - .github/misskey/configure-test.mjs
       - .github/misskey/test.yml
 permissions:
   contents: read
@@ -73,25 +75,25 @@ jobs:
       postgres:
         image: postgres:18
         ports:
-          - 54312:5432
+          - 5432
         env:
           POSTGRES_DB: test-misskey
           POSTGRES_HOST_AUTH_METHOD: trust
       redis:
         image: redis:8
         ports:
-          - 56312:6379
+          - 6379
       meilisearch:
         image: getmeili/meilisearch:latest
         ports:
-          - 57712:7700
+          - 7700
         env:
           MEILI_NO_ANALYTICS: 'true'
           MEILI_ENV: 'development'
       hanamisearch:
         image: getmeili/meilisearch:latest
         ports:
-          - 57713:7700
+          - 7700
         env:
           MEILI_NO_ANALYTICS: 'true'
           MEILI_ENV: 'development'
@@ -108,8 +110,10 @@ jobs:
         node-version-file: '.node-version'
         cache: 'pnpm'
     - run: pnpm i --frozen-lockfile
-    - name: Copy Configure
-      run: cp .github/misskey/test.yml .config
+    - name: Configure test services
+      env:
+        JOB_SERVICES: ${{ toJSON(job.services) }}
+      run: node .github/misskey/configure-test.mjs .
     - uses: ./.github/actions/setup-pgdog
       if: matrix.database-route == 'pgdog'
     - name: Build
