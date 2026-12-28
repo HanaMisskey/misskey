@@ -139,6 +139,7 @@ import { extractMentions } from '@/utility/extract-mentions.js';
 import { formatTimeString } from '@/utility/format-time-string.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
 import * as os from '@/os.js';
+import { fetchUsersByIds } from '@/utility/fetch-users-by-ids.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { chooseDriveFile, chooseFileFromUrl } from '@/utility/drive.js';
 import { store } from '@/store.js';
@@ -405,11 +406,7 @@ if (replyTargetNote.value && ['home', 'followers', 'specified'].includes(replyTa
 
 	if (visibility.value === 'specified') {
 		if (replyTargetNote.value.visibleUserIds) {
-			misskeyApi('users/show', {
-				userIds: replyTargetNote.value.visibleUserIds.filter(uid => uid !== $i.id && uid !== replyTargetNote.value?.userId),
-			}).then(users => {
-				users.forEach(u => pushVisibleUser(u));
-			});
+			pushVisibleUsersByIds(replyTargetNote.value.visibleUserIds.filter(uid => uid !== $i.id && uid !== replyTargetNote.value?.userId));
 		}
 
 		if (replyTargetNote.value.userId !== $i.id) {
@@ -780,6 +777,11 @@ function showOtherSettings() {
 	os.popupMenu(menuItems, otherSettingsButton.value);
 }
 //#endregion
+
+async function pushVisibleUsersByIds(userIds: string[]) {
+	const users = await fetchUsersByIds(userIds);
+	users.forEach(pushVisibleUser);
+}
 
 function pushVisibleUser(user: Misskey.entities.UserLite) {
 	if (!visibleUsers.value.some(u => u.username === user.username && u.host === user.host)) {
@@ -1399,9 +1401,7 @@ async function openAccountMenu(ev: PointerEvent) {
 				}
 				visibleUsers.value = [];
 				if (draft.visibleUserIds != null && draft.visibleUserIds.length > 0) {
-					misskeyApi('users/show', { userIds: draft.visibleUserIds }).then(users => {
-						users.forEach(u => pushVisibleUser(u));
-					});
+					pushVisibleUsersByIds(draft.visibleUserIds);
 				}
 				quoteId.value = draft.renoteId ?? null;
 				renoteTargetNote.value = draft.renote;
@@ -1542,9 +1542,7 @@ onMounted(() => {
 					poll.value = draft.data.poll;
 				}
 				if (draft.data.visibleUserIds) {
-					misskeyApi('users/show', { userIds: draft.data.visibleUserIds }).then(users => {
-						users.forEach(u => pushVisibleUser(u));
-					});
+					pushVisibleUsersByIds(draft.data.visibleUserIds);
 				}
 				quoteId.value = draft.data.quoteId;
 				reactionAcceptance.value = draft.data.reactionAcceptance;
@@ -1570,9 +1568,7 @@ onMounted(() => {
 				};
 			}
 			if (init.visibleUserIds) {
-				misskeyApi('users/show', { userIds: init.visibleUserIds }).then(users => {
-					users.forEach(u => pushVisibleUser(u));
-				});
+				pushVisibleUsersByIds(init.visibleUserIds);
 			}
 			quoteId.value = renoteTargetNote.value ? renoteTargetNote.value.id : null;
 			reactionAcceptance.value = init.reactionAcceptance;
