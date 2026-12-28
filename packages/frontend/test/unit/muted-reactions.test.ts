@@ -12,7 +12,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import * as os from '@/os.js';
 
 vi.mock('@/i.js', () => {
-	const me = { id: 'me', username: 'me', policies: { canSearchNotes: true, canSearchUsers: true } };
+	const me = { id: 'me', username: 'me', mutedWords: [], policies: { canSearchNotes: true, canSearchUsers: true } };
 	return { $i: me, ensureSignin: () => me, iAmModerator: false, iAmAdmin: false };
 });
 vi.mock('@/custom-emojis.js', () => ({

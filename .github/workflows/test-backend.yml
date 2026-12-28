@@ -11,6 +11,7 @@ on:
       - .github/actions/setup-pgdog/**
       - .github/pgdog/**
       - .github/workflows/test-backend.yml
+      - .github/misskey/configure-test.mjs
       - .github/misskey/test.yml
   pull_request:
     branches-ignore:
@@ -22,6 +23,7 @@ on:
       - .github/actions/setup-pgdog/**
       - .github/pgdog/**
       - .github/workflows/test-backend.yml
+      - .github/misskey/configure-test.mjs
       - .github/misskey/test.yml
   workflow_dispatch:
 
@@ -48,25 +50,25 @@ jobs:
       postgres:
         image: postgres:18
         ports:
-          - 54312:5432
+          - 5432
         env:
           POSTGRES_DB: test-misskey
           POSTGRES_HOST_AUTH_METHOD: trust
       redis:
         image: redis:8
         ports:
-          - 56312:6379
+          - 6379
       meilisearch:
         image: getmeili/meilisearch:v1.56.1
         ports:
-          - 57712:7700
+          - 7700
         env:
           MEILI_NO_ANALYTICS: 'true'
           MEILI_ENV: 'development'
       hanamisearch:
         image: getmeili/meilisearch:latest
         ports:
-          - 57713:7700
+          - 7700
         env:
           MEILI_NO_ANALYTICS: 'true'
           MEILI_ENV: 'development'
@@ -89,8 +91,10 @@ jobs:
     - run: pnpm i --frozen-lockfile
     - name: Check pnpm-lock.yaml
       run: git diff --exit-code pnpm-lock.yaml
-    - name: Copy Configure
-      run: cp .github/misskey/test.yml .config
+    - name: Configure test services
+      env:
+        JOB_SERVICES: ${{ toJSON(job.services) }}
+      run: node .github/misskey/configure-test.mjs .
     - uses: ./.github/actions/setup-pgdog
       if: matrix.database-route == 'pgdog'
     - name: Build
@@ -127,25 +131,25 @@ jobs:
       postgres:
         image: postgres:18
         ports:
-          - 54312:5432
+          - 5432
         env:
           POSTGRES_DB: test-misskey
           POSTGRES_HOST_AUTH_METHOD: trust
       redis:
         image: redis:8
         ports:
-          - 56312:6379
+          - 6379
       meilisearch:
         image: getmeili/meilisearch:latest
         ports:
-          - 57712:7700
+          - 7700
         env:
           MEILI_NO_ANALYTICS: 'true'
           MEILI_ENV: 'development'
       hanamisearch:
         image: getmeili/meilisearch:latest
         ports:
-          - 57713:7700
+          - 7700
         env:
           MEILI_NO_ANALYTICS: 'true'
           MEILI_ENV: 'development'
@@ -164,8 +168,10 @@ jobs:
       - run: pnpm i --frozen-lockfile
       - name: Check pnpm-lock.yaml
         run: git diff --exit-code pnpm-lock.yaml
-      - name: Copy Configure
-        run: cp .github/misskey/test.yml .config
+      - name: Configure test services
+        env:
+          JOB_SERVICES: ${{ toJSON(job.services) }}
+        run: node .github/misskey/configure-test.mjs .
       - uses: ./.github/actions/setup-pgdog
         if: matrix.database-route == 'pgdog'
       - name: Build
@@ -198,7 +204,7 @@ jobs:
       postgres:
         image: postgres:18
         ports:
-          - 54312:5432
+          - 5432
         env:
           POSTGRES_DB: test-misskey
           POSTGRES_HOST_AUTH_METHOD: trust
@@ -217,21 +223,23 @@ jobs:
       - run: pnpm i --frozen-lockfile
       - name: Check pnpm-lock.yaml
         run: git diff --exit-code pnpm-lock.yaml
-      - name: Copy Configure
-        run: cp .github/misskey/test.yml .config
+      - name: Configure test services
+        env:
+          JOB_SERVICES: ${{ toJSON(job.services) }}
+        run: node .github/misskey/configure-test.mjs .
       - uses: ./.github/actions/setup-pgdog
         if: matrix.database-route == 'pgdog'
       - name: Build
         run: pnpm build-pre && pnpm --filter backend... build
       - name: Run migrations
-        run: MISSKEY_CONFIG_YML=test.yml pnpm --filter backend migrate
+        run: pnpm --filter backend migrate
       - name: Check no migrations are remaining
-        run: MISSKEY_CONFIG_YML=test.yml pnpm --filter backend check-migrations
+        run: pnpm --filter backend check-migrations
       - name: Test online migrations (direct fixture)
         if: matrix.database-route == 'direct'
         run: pnpm --filter backend test:migrations
         env:
-          MISSKEY_MIGRATION_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:54312/postgres
+          MISSKEY_MIGRATION_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:${{ env.MK_TEST_POSTGRES_PORT }}/postgres
 
       - name: PgDog logs
         if: always() && matrix.database-route == 'pgdog'

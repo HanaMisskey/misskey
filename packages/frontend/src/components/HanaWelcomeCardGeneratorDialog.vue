@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: syuilo and misskey-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
 <template>
 <MkModalWindow
 	ref="dialogEl"
@@ -279,10 +284,10 @@ async function note() {
 
 	const uploadPromise: Promise<Misskey.entities.DriveFile | null> = (async () => {
 		const formData = new FormData();
+		formData.append('i', $i.token);
 		formData.append('file', result.value!);
 		formData.append('name', `hana-welcome-card-${Date.now()}.png`);
 		formData.append('isSensitive', 'false');
-		formData.append('i', $i.token);
 		if (prefer.s.uploadFolder) {
 			formData.append('folderId', prefer.s.uploadFolder);
 		}

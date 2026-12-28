@@ -1,8 +1,21 @@
 name: Setup PgDog
-description: Start PgDog and configure the test database endpoint.
+description: Start PgDog and configure the test database endpoint. Run configure-test.mjs first.
 runs:
   using: composite
   steps:
+    - name: Point PgDog at the assigned PostgreSQL port
+      shell: bash
+      run: |
+        python3 - <<'PYTHON'
+        import os
+        from pathlib import Path
+        path = Path('.github/pgdog/pgdog.toml')
+        text = path.read_text()
+        old = 'port = 54312\n'
+        if text.count(old) != 1:
+            raise SystemExit('Expected exactly one database port in pgdog.toml')
+        path.write_text(text.replace(old, f"port = {os.environ['MK_TEST_POSTGRES_PORT']}\n"))
+        PYTHON
     - name: Start PgDog
       shell: bash
       run: |
@@ -24,11 +37,12 @@ runs:
       shell: bash
       run: |
         python3 - <<'PYTHON'
+        import os
         from pathlib import Path
-        path = Path('.config/test.yml')
+        path = Path('.config') / os.environ['MISSKEY_CONFIG_YML']
         text = path.read_text()
-        old = '  port: 54312\n'
+        old = f"  port: {os.environ['MK_TEST_POSTGRES_PORT']}\n"
         if text.count(old) != 1:
-            raise SystemExit('Expected exactly one direct database port in test.yml')
+            raise SystemExit('Expected exactly one direct database port in the test config')
         path.write_text(text.replace(old, '  port: 56432\n'))
         PYTHON

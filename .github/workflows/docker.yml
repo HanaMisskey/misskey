@@ -7,32 +7,38 @@ on:
 
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-release
+  queue: max
+
 env:
   REGISTRY_IMAGE: kanarikanaru/hanamisskey
 
 jobs:
   build:
     name: Build
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        platform:
-          - linux/amd64
-          - linux/arm64
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     outputs:
       image-tag: ${{ steps.stamp_version.outputs.image_tag }}
     env:
       IMAGE_TAG: ${{ github.ref_name }}
     steps:
-      - name: Prepare
-        run: |
-          platform=${{ matrix.platform }}
-          echo "PLATFORM_PAIR=${platform//\//-}" >> $GITHUB_ENV
       - name: Check out the repo
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install jaq
@@ -62,32 +68,36 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
       - name: Build and push image
         id: build-image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
-          platforms: ${{ matrix.platform }}
+          pull: true
+          platforms: linux/${{ matrix.arch }}
           provenance: false
           labels: ${{ steps.stamp_version.outputs.image_tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           outputs: type=image,name=${{ env.REGISTRY_IMAGE }},push-by-digest=true,name-canonical=true,push=true
       - name: Export digest
+        env:
+          ARCH: ${{ matrix.arch }}
+          DIGEST: ${{ steps.build-image.outputs.digest }}
         run: |
-          mkdir -p /tmp/digests/linux
-          digest="${{ steps.build-image.outputs.digest }}"
-          if [ -z "$digest" ]; then
-            echo "Digest is empty. Exiting with error."
+          if [[ ! "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "Invalid digest: '$DIGEST'" >&2
             exit 1
           fi
-          echo "$digest" > "/tmp/digests/${{ matrix.platform }}.digest"
+          mkdir -p /tmp/digests
+          echo "$DIGEST" > "/tmp/digests/$ARCH"
       - name: Upload digest
         uses: actions/upload-artifact@v7
         with:
-          name: digests-${{ env.PLATFORM_PAIR }}
-          path: /tmp/digests/linux/*
+          name: digests-${{ matrix.arch }}
+          path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
+          overwrite: true
 
   merge:
     runs-on: ubuntu-latest
@@ -96,14 +106,10 @@ jobs:
     env:
       IMAGE_TAG: ${{ needs.build.outputs.image-tag }}
     steps:
-      - name: Prepare
-        run: |
-          platform=${{ matrix.platform }}
-          echo "PLATFORM_PAIR=${platform//\//-}" >> $GITHUB_ENV
       - name: Download digests
         uses: actions/download-artifact@v8
         with:
-          path: /tmp/digests/linux
+          path: /tmp/digests
           pattern: digests-*
           merge-multiple: true
       - name: Set up Docker Buildx
@@ -114,14 +120,10 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
       - name: Create manifest list and push
-        working-directory: /tmp/digests/linux
+        working-directory: /tmp/digests
         run: |
-          docker buildx imagetools create --tag "${{ env.REGISTRY_IMAGE }}:${{ env.IMAGE_TAG }}" \
-            $(for f in *.digest; do
-                digest_contents=$(cat "$f")
-                echo "${{ env.REGISTRY_IMAGE }}@${digest_contents}"
-              done
-            )
+          docker buildx imagetools create --tag "$REGISTRY_IMAGE:$IMAGE_TAG" \
+            "$REGISTRY_IMAGE@$(cat amd64)" "$REGISTRY_IMAGE@$(cat arm64)"
       - name: Inspect image
         run: |
-          docker buildx imagetools inspect ${{ env.REGISTRY_IMAGE }}:${{ env.IMAGE_TAG }}
+          docker buildx imagetools inspect "$REGISTRY_IMAGE:$IMAGE_TAG"

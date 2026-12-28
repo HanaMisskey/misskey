@@ -64,10 +64,15 @@ describe('Mute', () => {
 	});
 
 	test('ミュートしているユーザーからメンションされても、ストリームに unreadNotification イベントが流れてこない', async () => {
-		// 状態リセット
-		await api('notifications/mark-all-as-read', {}, alice);
+		// 他のテストで送ったメンションの未読通知が遅れて届くため、受信者を分ける。
+		const recipient = await signup();
+		const mute = await api('mute/create', { userId: carol.id }, recipient);
+		assert.strictEqual(mute.status, 204);
 
-		const fired = await waitFire(alice, 'main', () => post(carol, { text: '@alice hi' }), msg => msg.type === 'unreadNotification');
+		const fired = await waitFire(recipient, 'main', async () => {
+			const note = await post(carol, { text: `@${recipient.username} hi` });
+			assert.ok(note.mentions?.includes(recipient.id));
+		}, msg => msg.type === 'unreadNotification');
 
 		assert.strictEqual(fired, false);
 	});
