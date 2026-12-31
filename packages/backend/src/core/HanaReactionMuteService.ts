@@ -1,9 +1,13 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
 import { Inject, Injectable } from '@nestjs/common';
 import { Any } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { Packed } from '@/misc/json-schema.js';
 import type { MiUser, NoteReactionsRepository } from '@/models/_.js';
-import { bindThis } from '@/decorators.js';
 import { CacheService } from '@/core/CacheService.js';
 import { ReactionService } from '@/core/ReactionService.js';
 import { removeMutedUsersReactions } from '@/misc/reactions-mute.js';
@@ -19,13 +23,11 @@ export class HanaReactionMuteService {
 		private reactionService: ReactionService,
 	) {}
 
-	@bindThis
 	public getMyReaction(note: object, meId: MiUser['id']) {
 		const projected = this.projectedMyReactions.get(note);
 		return projected?.userId === meId ? projected : undefined;
 	}
 
-	@bindThis
 	public async fetchMutedReactions(noteIds: string[], meId: MiUser['id'] | null, myReactions?: Map<string, string | null>): Promise<Map<string, string[]>> {
 		const result = new Map<string, string[]>();
 		if (meId == null || noteIds.length === 0) return result;
@@ -52,7 +54,6 @@ export class HanaReactionMuteService {
 		return result;
 	}
 
-	@bindThis
 	public async filterMutedReactions(notes: Packed<'Note'>[], meId: MiUser['id'] | null, withReactionAndUserPairCache = false): Promise<void> {
 		if (meId == null) return;
 		const targets = new Set<Packed<'Note'>>();

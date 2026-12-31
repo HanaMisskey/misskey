@@ -242,6 +242,7 @@ export type Config = {
 	videoThumbnailGenerator: string | null;
 	redis: RedisOptionsResolved;
 	redisForPubsub: RedisOptionsResolved;
+	redisEventChannels: { internal: string; streaming: string };
 	redisForJobQueue: RedisOptionsResolved;
 	redisForTimelines: RedisOptionsResolved;
 	redisForReactions: RedisOptionsResolved;
@@ -356,6 +357,10 @@ export function loadConfig(): Config {
 		hanamisearch: config.hanamisearch,
 		redis,
 		redisForPubsub: config.redisForPubsub ? convertRedisOptions(config.redisForPubsub, host) : redis,
+		redisEventChannels: {
+			internal: `${host}:internal`,
+			streaming: `${host}:streaming`,
+		},
 		redisForJobQueue: config.redisForJobQueue ? convertRedisOptions(config.redisForJobQueue, host) : redis,
 		redisForTimelines: config.redisForTimelines ? convertRedisOptions(config.redisForTimelines, host) : redis,
 		redisForReactions: config.redisForReactions ? convertRedisOptions(config.redisForReactions, host) : redis,

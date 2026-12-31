@@ -7,7 +7,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import pg from 'pg';
 import type { Config } from '@/config.js';
-import { bindThis } from '@/decorators.js';
 import { DI } from '@/di-symbols.js';
 import { readyRef } from '@/boot/ready.js';
 import type { FastifyInstance, FastifyPluginOptions } from 'fastify';
@@ -71,8 +70,7 @@ export class HealthServerService {
 		return response.promise;
 	}
 
-	@bindThis
-	public createServer(fastify: FastifyInstance, options: FastifyPluginOptions, done: (err?: Error) => void) {
+	public readonly createServer = (fastify: FastifyInstance, options: FastifyPluginOptions, done: (err?: Error) => void) => {
 		fastify.addHook('onClose', async () => await this.readinessPool.end());
 		fastify.get('/', async (request, reply) => {
 			reply.header('Cache-Control', 'no-store');
@@ -87,5 +85,5 @@ export class HealthServerService {
 		});
 
 		done();
-	}
+	};
 }

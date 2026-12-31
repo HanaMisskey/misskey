@@ -10,7 +10,6 @@ import { isShutdownInProgress } from '@/boot/shutdown-handler.js';
 import { hanaQueueWorkerHealth } from '@/hanami-liveness/HanaLiveness.js';
 import { DI } from '@/di-symbols.js';
 import type Logger from '@/logger.js';
-import { bindThis } from '@/decorators.js';
 import { TelemetryService } from '@/core/telemetry/TelemetryService.js';
 import { CheckModeratorsActivityProcessorService } from '@/queue/processors/CheckModeratorsActivityProcessorService.js';
 import { runQueueJob } from './queue-job-runner.js';
@@ -564,7 +563,6 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		return worker;
 	}
 
-	@bindThis
 	public async start(): Promise<void> {
 		const loops = this.workers.map(worker => {
 			const loop = worker.run();
@@ -595,14 +593,12 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public async stop(): Promise<void> {
 		this.stopping = true;
 		hanaQueueWorkerHealth?.stop();
 		await Promise.all(this.workers.map(worker => worker.close()));
 	}
 
-	@bindThis
 	public async onApplicationShutdown(signal?: string | undefined): Promise<void> {
 		await this.stop();
 	}

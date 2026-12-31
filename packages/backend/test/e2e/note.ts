@@ -24,8 +24,14 @@ describe('Note', () => {
 
 	const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+	let connection: Awaited<ReturnType<typeof initTestDb>> | undefined;
+
+	afterAll(async () => {
+		await connection?.destroy();
+	});
+
 	beforeAll(async () => {
-		const connection = await initTestDb(true);
+		connection = await initTestDb(true);
 		Notes = connection.getRepository(MiNote);
 		root = await signup({ username: 'root' });
 		alice = await signup({ username: 'alice' });
