@@ -1,10 +1,6 @@
-# Third-Party Licenses (`.claude/`)
+# 過去の Claude 用資料の出典
 
-`.claude/` 配下に取り込まれているサードパーティ由来コンポーネントのライセンス・出典情報をまとめる。Misskey 本体は AGPL-3.0-only だが、本ディレクトリ内には MIT ライセンスのファイルが含まれている。各ファイル冒頭にも `SPDX-License-Identifier` と出典コメントを併記している。
-
-最終更新: 2026-05-11
-
----
+以下の3ファイルはフォークの共通手順から撤去した。由来とライセンス表示を記録として残す。
 
 ## 1. everything-claude-code (ECC)
 
@@ -50,27 +46,3 @@ SOFTWARE.
 ### 上流 LICENSE ファイル
 
 <https://github.com/affaan-m/everything-claude-code/blob/main/LICENSE>
-
----
-
-## 2. AGPL コードベースとの互換性
-
-Misskey 本体は **AGPL-3.0-only** で配布されているが、`.claude/` 配下の MIT ライセンスファイルはそのまま MIT として残している。
-
-- MIT は permissive ライセンスで、AGPL を含む copyleft ライセンスのプロジェクトに **取り込み・再配布が許される**
-- MIT が要求する条件 (copyright notice + license text の保持) を本ファイル + 各ファイル冒頭の SPDX/出典コメントで満たしている
-- Misskey 全体の配布物としては AGPL-3.0-only で扱われるが、`.claude/` 配下の MIT ファイルは個別に MIT として識別可能
-
-`.ts` / `.js` / `.vue` / `.scss` の SPDX 義務化 ([AGENTS.md](../AGENTS.md) の「絶対にやってはいけない事」§コード・データ関連) は Misskey 本体コード向けで、`.claude/` 配下の `.md` / `.sh` には適用されない。
-
----
-
-## 3. 新規追加時の手順
-
-`.claude/` に新たにサードパーティ由来のファイルを取り込む際は:
-
-1. ライセンスを確認 (互換性: MIT / Apache-2.0 / BSD は OK、GPL/AGPL は要相談)
-2. 各ファイル冒頭に SPDX ヘッダ + 出典コメントを追加
-3. 本ファイル §1 のテーブルに 1 行追記
-4. 必要なら新しいセクションでライセンス全文を同梱
-5. 本ファイルへの導線を確認 (`.claude/skills/README.md` / `.claude/commands/README.md` 等の各 README から本ファイルへリンクされている)。なお [CLAUDE.md](../CLAUDE.md) が `.claude/` 配下全体を「Claude Code 固有の補助」として案内しており本ファイルもそこに含まれる。CLAUDE.md は `@AGENTS.md` を取り込むだけなので AGENTS.md への個別追記は不要
