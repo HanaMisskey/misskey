@@ -1,8 +1,13 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
 import { setImmediate } from 'node:timers/promises';
 import { Test } from '@nestjs/testing';
 import { describe, expect, test, vi } from 'vitest';
 import { CacheService } from '@/core/CacheService.js';
-import { GlobalEventService } from '@/core/GlobalEventService.js';
+import { GlobalEventPublishService } from '@/core/GlobalEventPublishService.js';
 import { UserFollowingService } from '@/core/UserFollowingService.js';
 import { UserWebhookService } from '@/core/UserWebhookService.js';
 import PerUserFollowingChart from '@/core/chart/charts/per-user-following.js';
@@ -59,7 +64,7 @@ async function setup(followExists = true) {
 			if (token === DI.followingsRepository) return followingsRepository;
 			if (token === DI.usersRepository) return usersRepository;
 			if (token === CacheService) return { userFollowingsCache: { refresh } };
-			if (token === GlobalEventService) return { publishInternalEvent, publishMainStream: vi.fn() };
+			if (token === GlobalEventPublishService) return { publishInternalEvent, publishMainStream: vi.fn() };
 			if (token === UserWebhookService) return { enqueueUserWebhook: vi.fn() };
 			if (token === PerUserFollowingChart) return { update: vi.fn() };
 			if (token === UserEntityService) {

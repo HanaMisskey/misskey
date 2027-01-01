@@ -1,3 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import * as crypto from 'node:crypto';
@@ -7,7 +12,6 @@ import { DI } from '@/di-symbols.js';
 import type { UsersRepository, DriveFilesRepository, MiDriveFile, MiNote, NotesRepository, MiUser, DriveFoldersRepository, MiDriveFolder } from '@/models/_.js';
 import type Logger from '@/logger.js';
 import { DownloadService } from '@/core/DownloadService.js';
-import { bindThis } from '@/decorators.js';
 import { QueueService } from '@/core/QueueService.js';
 import { createTemp, createTempDir } from '@/misc/create-temp.js';
 import { NoteCreateService } from '@/core/NoteCreateService.js';
@@ -53,7 +57,6 @@ export class ImportNotesProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('import-notes');
 	}
 
-	@bindThis
 	private async uploadFiles(dir: string, user: MiUser, folder?: MiDriveFolder['id']) {
 		const fileList = await fsp.readdir(dir);
 		for await (const file of fileList) {
@@ -77,12 +80,10 @@ export class ImportNotesProcessorService {
 		}
 	}
 
-	@bindThis
 	private downloadUrl(url: string, path:string): Promise<{ filename: string }> {
 		return this.downloadService.downloadUrl(url, path, { operationTimeout: this.config.import?.downloadTimeout, maxSize: this.config.import?.maxFileSize });
 	}
 
-	@bindThis
 	private async extractZip(path: string, outputPath: string): Promise<void> {
 		ZipReader.withDestinationPath(outputPath).viaBuffer(await fsp.readFile(path));
 
@@ -99,7 +100,6 @@ export class ImportNotesProcessorService {
 		}
 	}
 
-	@bindThis
 	private async recreateChain(idFieldPath: string[], replyFieldPath: string[], arr: any[], includeOrphans: boolean): Promise<any[]> {
 		type NotesMap = {
 			[id: string]: any;
@@ -148,7 +148,6 @@ export class ImportNotesProcessorService {
 		return notesTree;
 	}
 
-	@bindThis
 	private isIterable(obj: any) {
 		if (obj == null) {
 			return false;
@@ -156,7 +155,6 @@ export class ImportNotesProcessorService {
 		return typeof obj[Symbol.iterator] === 'function';
 	}
 
-	@bindThis
 	private parseTwitterFile(str : string) : { tweet: object }[] {
 		const jsonStr = str.replace(/^\s*window\.YTD\.tweets\.part\d+\s*=\s*/, '');
 
@@ -169,7 +167,6 @@ export class ImportNotesProcessorService {
 		}
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbNoteImportJobData>): Promise<void> {
 		this.logger.info(`Starting note import of ${job.data.user.id} ...`);
 
@@ -350,7 +347,6 @@ export class ImportNotesProcessorService {
 		this.logger.succ('Import jobs created');
 	}
 
-	@bindThis
 	public async processKeyNotesToDb(job: Bull.Job<DbNoteWithParentImportToDbJobData>): Promise<void> {
 		const note = job.data.target;
 		const user = await this.usersRepository.findOneBy({ id: job.data.user.id });
@@ -407,7 +403,6 @@ export class ImportNotesProcessorService {
 		if (note.childNotes) this.queueService.createImportKeyNotesToDbJob(user, note.childNotes, createdNote.id);
 	}
 
-	@bindThis
 	public async processMastoToDb(job: Bull.Job<DbNoteWithParentImportToDbJobData>): Promise<void> {
 		const toot = job.data.target;
 		const user = await this.usersRepository.findOneBy({ id: job.data.user.id });
@@ -466,7 +461,6 @@ export class ImportNotesProcessorService {
 		if (toot.childNotes) this.queueService.createImportMastoToDbJob(user, toot.childNotes, createdNote.id);
 	}
 
-	@bindThis
 	public async processPleroToDb(job: Bull.Job<DbNoteWithParentImportToDbJobData>): Promise<void> {
 		const post = job.data.target;
 		const user = await this.usersRepository.findOneBy({ id: job.data.user.id });
@@ -547,7 +541,6 @@ export class ImportNotesProcessorService {
 		if (post.childNotes) this.queueService.createImportPleroToDbJob(user, post.childNotes, createdNote.id);
 	}
 
-	@bindThis
 	public async processIGDb(job: Bull.Job<DbNoteImportToDbJobData>): Promise<void> {
 		const post = job.data.target;
 		const user = await this.usersRepository.findOneBy({ id: job.data.user.id });
@@ -592,7 +585,6 @@ export class ImportNotesProcessorService {
 		await this.noteCreateService.import(user, { createdAt: date, text: title, files: files });
 	}
 
-	@bindThis
 	public async processTwitterDb(job: Bull.Job<DbNoteWithParentImportToDbJobData>): Promise<void> {
 		const tweet = job.data.target;
 		const user = await this.usersRepository.findOneBy({ id: job.data.user.id });
@@ -709,7 +701,6 @@ export class ImportNotesProcessorService {
 		}
 	}
 
-	@bindThis
 	public async processFBDb(job: Bull.Job<DbNoteImportToDbJobData>): Promise<void> {
 		const post = job.data.target;
 		const user = await this.usersRepository.findOneBy({ id: job.data.user.id });

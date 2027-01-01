@@ -6,11 +6,10 @@
 import { Inject, Injectable, Scope } from '@nestjs/common';
 import type { MiUserListMembership, UserListMembershipsRepository, UserListsRepository } from '@/models/_.js';
 import type { Packed } from '@/misc/json-schema.js';
-import type { GlobalEvents } from '@/core/GlobalEventService.js';
+import type { GlobalEvents } from '@/core/GlobalEventPublishService.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { NoteStreamingHidingService } from '../NoteStreamingHidingService.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@/decorators.js';
 import { isRenotePacked, isQuotePacked } from '@/misc/is-renote.js';
 import type { JsonObject } from '@/misc/json-value.js';
 import Channel, { type ChannelRequest } from '../channel.js';
@@ -44,11 +43,8 @@ export class UserListChannel extends Channel {
 		private noteStreamingHidingService: NoteStreamingHidingService,
 	) {
 		super(request);
-		//this.updateListUsers = this.updateListUsers.bind(this);
-		//this.onNote = this.onNote.bind(this);
 	}
 
-	@bindThis
 	public async init(params: JsonObject): Promise<boolean> {
 		if (typeof params.listId !== 'string') return false;
 		this.listId = params.listId;
@@ -73,22 +69,20 @@ export class UserListChannel extends Channel {
 		this.subscriber.on('notesStream', this.onNote);
 
 		// 通知が届かなかったり通知を受けた際のDB読み込みに失敗したりすると、通知だけでは復旧できない。
-		this.listUsersClock = setInterval(this.pollListUsers, 5000);
+		this.listUsersClock = setInterval(() => this.pollListUsers(), 5000);
 		this.pollListUsers();
 
 		return true;
 	}
 
-	@bindThis
-	private onListEvent(data: GlobalEvents['userList']['payload']) {
+	private readonly onListEvent = (data: GlobalEvents['userList']['payload']) => {
 		// 公開ストリームをそのまま転送すると、旧版が送った内部通知もクライアントへ届く。
 		if (data.type === 'userAdded' || data.type === 'userRemoved') {
 			this.send(data);
 		}
-	}
+	};
 
-	@bindThis
-	private onInternalListEvent(data: GlobalEvents['internalUserList']['payload']) {
+	private readonly onInternalListEvent = (data: GlobalEvents['internalUserList']['payload']) => {
 		if (data.type === 'internalListDeleted') {
 			this.dispose();
 			return;
@@ -97,9 +91,8 @@ export class UserListChannel extends Channel {
 		if (data.type === 'internalMembershipUpdated') {
 			this.updateListUsers();
 		}
-	}
+	};
 
-	@bindThis
 	private async pollListUsers() {
 		if (this.isPollingListUsers) return;
 		this.isPollingListUsers = true;
@@ -110,7 +103,6 @@ export class UserListChannel extends Channel {
 		}
 	}
 
-	@bindThis
 	private async updateListUsers() {
 		const fetchCount = ++this.listUsersFetchCount;
 
@@ -139,8 +131,7 @@ export class UserListChannel extends Channel {
 		this.membershipsMap = membershipsMap;
 	}
 
-	@bindThis
-	private async onNote(note: Packed<'Note'>) {
+	private readonly onNote = async (note: Packed<'Note'>) => {
 		const isMe = this.user!.id === note.userId;
 
 		// チャンネル投稿は無視する
@@ -176,9 +167,8 @@ export class UserListChannel extends Channel {
 		if (this.isDisposed) return;
 
 		this.send('note', packed);
-	}
+	};
 
-	@bindThis
 	public dispose() {
 		if (this.isDisposed) return;
 		this.isDisposed = true;

@@ -6,7 +6,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
-import { bindThis } from '@/decorators.js';
 import { Packed } from '@/misc/json-schema.js';
 import { MiNote } from '@/models/Note.js';
 import { MiMeta, MiUser } from '@/models/_.js';
@@ -169,7 +168,6 @@ export class HanamiSearchService {
 		return index;
 	}
 
-	@bindThis
 	public async indexNote(note: MiNote): Promise<void> {
 		if (note.text == null && note.cw == null) return;
 		if (!['home', 'public'].includes(note.visibility)) return;
@@ -195,7 +193,6 @@ export class HanamiSearchService {
 		]);
 	}
 
-	@bindThis
 	public async unindexNote(note: MiNote): Promise<void> {
 		if (!['home', 'public'].includes(note.visibility)) return;
 
@@ -204,7 +201,6 @@ export class HanamiSearchService {
 		}
 	}
 
-	@bindThis
 	public async searchNote(
 		q: string,
 		me: MiUser | null,
@@ -339,7 +335,6 @@ export class HanamiSearchService {
 		return searchNext(0, SEARCH_EMPTY_PAGE_RETRY_LIMIT, null);
 	}
 
-	@bindThis
 	private async fetchSearchUserFilters(me: MiUser): Promise<SearchUserFilters> {
 		const [
 			userIdsWhoMeMuting,

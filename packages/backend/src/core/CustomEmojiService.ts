@@ -7,11 +7,10 @@ import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import { In, IsNull } from 'typeorm';
 import { EmojiEntityService } from '@/core/entities/EmojiEntityService.js';
-import { GlobalEventService } from '@/core/GlobalEventService.js';
+import { GlobalEventPublishService } from '@/core/GlobalEventPublishService.js';
 import { IdService } from '@/core/IdService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { UtilityService } from '@/core/UtilityService.js';
-import { bindThis } from '@/decorators.js';
 import { DI } from '@/di-symbols.js';
 import { MemoryKVCache, RedisSingleCache } from '@/misc/cache.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
@@ -71,7 +70,7 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		private idService: IdService,
 		private emojiEntityService: EmojiEntityService,
 		private moderationLogService: ModerationLogService,
-		private globalEventService: GlobalEventService,
+		private globalEventPublishService: GlobalEventPublishService,
 	) {
 		this.emojisCache = new MemoryKVCache<MiEmoji | null>(1000 * 60 * 60 * 12); // 12h
 
@@ -89,7 +88,6 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	public async add(data: {
 		originalUrl: string;
 		publicUrl: string;
@@ -124,7 +122,7 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		if (data.host == null) {
 			this.localEmojisCache.refresh();
 
-			this.globalEventService.publishBroadcastStream('emojiAdded', {
+			this.globalEventPublishService.publishBroadcastStream('emojiAdded', {
 				emoji: await this.emojiEntityService.packDetailed(emoji.id),
 			});
 
@@ -139,7 +137,6 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		return emoji;
 	}
 
-	@bindThis
 	public async update(data: (
 		{ id: MiEmoji['id'], name?: string; } | { name: string; id?: MiEmoji['id'], }
 		) & {
@@ -191,15 +188,15 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		const packed = await this.emojiEntityService.packDetailed(emoji.id);
 
 		if (!doNameUpdate) {
-			this.globalEventService.publishBroadcastStream('emojiUpdated', {
+			this.globalEventPublishService.publishBroadcastStream('emojiUpdated', {
 				emojis: [packed],
 			});
 		} else {
-			this.globalEventService.publishBroadcastStream('emojiDeleted', {
+			this.globalEventPublishService.publishBroadcastStream('emojiDeleted', {
 				emojis: [await this.emojiEntityService.packDetailed(emoji)],
 			});
 
-			this.globalEventService.publishBroadcastStream('emojiAdded', {
+			this.globalEventPublishService.publishBroadcastStream('emojiAdded', {
 				emoji: packed,
 			});
 		}
@@ -215,7 +212,6 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		return null;
 	}
 
-	@bindThis
 	public async addAliasesBulk(ids: MiEmoji['id'][], aliases: string[]) {
 		const emojis = await this.emojisRepository.findBy({
 			id: In(ids),
@@ -230,12 +226,11 @@ export class CustomEmojiService implements OnApplicationShutdown {
 
 		this.localEmojisCache.refresh();
 
-		this.globalEventService.publishBroadcastStream('emojiUpdated', {
+		this.globalEventPublishService.publishBroadcastStream('emojiUpdated', {
 			emojis: await this.emojiEntityService.packDetailedMany(ids),
 		});
 	}
 
-	@bindThis
 	public async setAliasesBulk(ids: MiEmoji['id'][], aliases: string[]) {
 		await this.emojisRepository.update({
 			id: In(ids),
@@ -246,12 +241,11 @@ export class CustomEmojiService implements OnApplicationShutdown {
 
 		this.localEmojisCache.refresh();
 
-		this.globalEventService.publishBroadcastStream('emojiUpdated', {
+		this.globalEventPublishService.publishBroadcastStream('emojiUpdated', {
 			emojis: await this.emojiEntityService.packDetailedMany(ids),
 		});
 	}
 
-	@bindThis
 	public async removeAliasesBulk(ids: MiEmoji['id'][], aliases: string[]) {
 		const emojis = await this.emojisRepository.findBy({
 			id: In(ids),
@@ -266,12 +260,11 @@ export class CustomEmojiService implements OnApplicationShutdown {
 
 		this.localEmojisCache.refresh();
 
-		this.globalEventService.publishBroadcastStream('emojiUpdated', {
+		this.globalEventPublishService.publishBroadcastStream('emojiUpdated', {
 			emojis: await this.emojiEntityService.packDetailedMany(ids),
 		});
 	}
 
-	@bindThis
 	public async setCategoryBulk(ids: MiEmoji['id'][], category: string | null) {
 		await this.emojisRepository.update({
 			id: In(ids),
@@ -282,12 +275,11 @@ export class CustomEmojiService implements OnApplicationShutdown {
 
 		this.localEmojisCache.refresh();
 
-		this.globalEventService.publishBroadcastStream('emojiUpdated', {
+		this.globalEventPublishService.publishBroadcastStream('emojiUpdated', {
 			emojis: await this.emojiEntityService.packDetailedMany(ids),
 		});
 	}
 
-	@bindThis
 	public async setLicenseBulk(ids: MiEmoji['id'][], license: string | null) {
 		await this.emojisRepository.update({
 			id: In(ids),
@@ -298,12 +290,11 @@ export class CustomEmojiService implements OnApplicationShutdown {
 
 		this.localEmojisCache.refresh();
 
-		this.globalEventService.publishBroadcastStream('emojiUpdated', {
+		this.globalEventPublishService.publishBroadcastStream('emojiUpdated', {
 			emojis: await this.emojiEntityService.packDetailedMany(ids),
 		});
 	}
 
-	@bindThis
 	public async delete(id: MiEmoji['id'], moderator?: MiUser) {
 		const emoji = await this.emojisRepository.findOneByOrFail({ id: id });
 
@@ -311,7 +302,7 @@ export class CustomEmojiService implements OnApplicationShutdown {
 
 		this.localEmojisCache.refresh();
 
-		this.globalEventService.publishBroadcastStream('emojiDeleted', {
+		this.globalEventPublishService.publishBroadcastStream('emojiDeleted', {
 			emojis: [await this.emojiEntityService.packDetailed(emoji)],
 		});
 
@@ -323,7 +314,6 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public async deleteBulk(ids: MiEmoji['id'][], moderator?: MiUser) {
 		const emojis = await this.emojisRepository.findBy({
 			id: In(ids),
@@ -342,12 +332,11 @@ export class CustomEmojiService implements OnApplicationShutdown {
 
 		this.localEmojisCache.refresh();
 
-		this.globalEventService.publishBroadcastStream('emojiDeleted', {
+		this.globalEventPublishService.publishBroadcastStream('emojiDeleted', {
 			emojis: await this.emojiEntityService.packDetailedMany(emojis),
 		});
 	}
 
-	@bindThis
 	private normalizeHost(src: string | undefined, noteUserHost: string | null): string | null {
 		// クエリに使うホスト
 		let host = src === '.' ? null	// .はローカルホスト (ここがマッチするのはリアクションのみ)
@@ -360,7 +349,6 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		return host;
 	}
 
-	@bindThis
 	public parseEmojiStr(emojiName: string, noteUserHost: string | null) {
 		const match = emojiName.match(parseEmojiStrRegexp);
 		if (!match) return { name: null, host: null };
@@ -379,7 +367,6 @@ export class CustomEmojiService implements OnApplicationShutdown {
 	 * @param noteUserHost ノートやユーザープロフィールの所有者のホスト
 	 * @returns URL, nullは未マッチを意味する
 	 */
-	@bindThis
 	public async populateEmoji(emojiName: string, noteUserHost: string | null): Promise<string | null> {
 		const { name, host } = this.parseEmojiStr(emojiName, noteUserHost);
 		if (name == null) return null;
@@ -402,7 +389,6 @@ export class CustomEmojiService implements OnApplicationShutdown {
 	/**
 	 * 複数の添付用(リモート)カスタム絵文字URLを解決する (キャシュ付き, 存在しないものは結果から除外される)
 	 */
-	@bindThis
 	public async populateEmojis(emojiNames: string[], noteUserHost: string | null): Promise<Record<string, string>> {
 		const emojis = await Promise.all(emojiNames.map(x => this.populateEmoji(x, noteUserHost)));
 		const res = {} as Record<string, string>;
@@ -418,7 +404,6 @@ export class CustomEmojiService implements OnApplicationShutdown {
 	/**
 	 * 与えられた絵文字のリストをデータベースから取得し、キャッシュに追加します
 	 */
-	@bindThis
 	public async prefetchEmojis(emojis: { name: string; host: string | null; }[]): Promise<void> {
 		const notCachedEmojis = emojis.filter(emoji => this.emojisCache.get(`${emoji.name} ${emoji.host}`) == null);
 		const emojisQuery: any[] = [];
@@ -448,22 +433,18 @@ export class CustomEmojiService implements OnApplicationShutdown {
 	 * ローカル内の絵文字に重複がないかチェックします
 	 * @param name 絵文字名
 	 */
-	@bindThis
 	public checkDuplicate(name: string): Promise<boolean> {
 		return this.emojisRepository.exists({ where: { name, host: IsNull() } });
 	}
 
-	@bindThis
 	public getEmojiById(id: string): Promise<MiEmoji | null> {
 		return this.emojisRepository.findOneBy({ id });
 	}
 
-	@bindThis
 	public getEmojiByName(name: string): Promise<MiEmoji | null> {
 		return this.emojisRepository.findOneBy({ name, host: IsNull() });
 	}
 
-	@bindThis
 	public async fetchEmojis(
 		params?: {
 			query?: {
@@ -608,12 +589,10 @@ export class CustomEmojiService implements OnApplicationShutdown {
 		};
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.emojisCache.dispose();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

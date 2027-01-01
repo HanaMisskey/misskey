@@ -15,15 +15,14 @@ import type { Config } from '@/config.js';
 import NotesChart from '@/core/chart/charts/notes.js';
 import PerUserNotesChart from '@/core/chart/charts/per-user-notes.js';
 import InstanceChart from '@/core/chart/charts/instance.js';
-import { GlobalEventService } from '@/core/GlobalEventService.js';
+import { GlobalEventPublishService } from '@/core/GlobalEventPublishService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { ApDeliverManagerService } from '@/core/activitypub/ApDeliverManagerService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
-import { bindThis } from '@/decorators.js';
 import { HanamiSearchService } from '@/core/hanamisearch/HanamiSearchService.js';
+import { SearchService } from '@/core/SearchService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
-import { SearchService } from './SearchService.js';
 
 @Injectable()
 export class NoteDeleteService {
@@ -44,7 +43,7 @@ export class NoteDeleteService {
 		private instancesRepository: InstancesRepository,
 
 		private userEntityService: UserEntityService,
-		private globalEventService: GlobalEventService,
+		private globalEventPublishService: GlobalEventPublishService,
 		private relayService: RelayService,
 		private federatedInstanceService: FederatedInstanceService,
 		private apRendererService: ApRendererService,
@@ -70,7 +69,7 @@ export class NoteDeleteService {
 		}
 
 		if (!quiet) {
-			this.globalEventService.publishNoteStream(note, 'deleted', {
+			this.globalEventPublishService.publishNoteStream(note, 'deleted', {
 				deletedAt: deletedAt,
 			});
 
@@ -130,7 +129,6 @@ export class NoteDeleteService {
 		}
 	}
 
-	@bindThis
 	private async getMentionedRemoteUsers(note: MiNote) {
 		const where = [] as any[];
 
@@ -156,7 +154,6 @@ export class NoteDeleteService {
 		}) as MiRemoteUser[];
 	}
 
-	@bindThis
 	private async getRenotedOrRepliedRemoteUsers(note: MiNote) {
 		const query = this.notesRepository.createQueryBuilder('note')
 			.leftJoinAndSelect('note.user', 'user')
@@ -170,7 +167,6 @@ export class NoteDeleteService {
 		return remoteUsers;
 	}
 
-	@bindThis
 	private async deliverToConcerned(user: { id: MiLocalUser['id']; host: null; }, note: MiNote, content: any) {
 		this.apDeliverManagerService.deliverToFollowers(user, content);
 		this.relayService.deliverToRelays(user, content);

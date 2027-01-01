@@ -604,7 +604,7 @@ describe('Endpoints', () => {
 	});
 
 	describe('following/create', () => {
-		test('フォローできる', async () => {
+		test('フォローできる', async ({ onTestFinished }) => {
 			const res = await api('following/create', {
 				userId: alice.id,
 			}, bob);
@@ -612,6 +612,8 @@ describe('Endpoints', () => {
 			assert.strictEqual(res.status, 200);
 
 			const connection = await initTestDb(true);
+			onTestFinished(() => connection.destroy());
+
 			const Users = connection.getRepository(MiUser);
 			const newBob = await Users.findOneByOrFail({ id: bob.id });
 			assert.strictEqual(newBob.followersCount, 0);
@@ -619,7 +621,6 @@ describe('Endpoints', () => {
 			const newAlice = await Users.findOneByOrFail({ id: alice.id });
 			assert.strictEqual(newAlice.followersCount, 1);
 			assert.strictEqual(newAlice.followingCount, 0);
-			connection.destroy();
 		});
 
 		test('既にフォローしている場合は怒る', async () => {
@@ -663,7 +664,7 @@ describe('Endpoints', () => {
 	});
 
 	describe('following/delete', () => {
-		test('フォロー解除できる', async () => {
+		test('フォロー解除できる', async ({ onTestFinished }) => {
 			await api('following/create', {
 				userId: alice.id,
 			}, bob);
@@ -675,6 +676,8 @@ describe('Endpoints', () => {
 			assert.strictEqual(res.status, 200);
 
 			const connection = await initTestDb(true);
+			onTestFinished(() => connection.destroy());
+
 			const Users = connection.getRepository(MiUser);
 			const newBob = await Users.findOneByOrFail({ id: bob.id });
 			assert.strictEqual(newBob.followersCount, 0);
@@ -682,7 +685,6 @@ describe('Endpoints', () => {
 			const newAlice = await Users.findOneByOrFail({ id: alice.id });
 			assert.strictEqual(newAlice.followersCount, 0);
 			assert.strictEqual(newAlice.followingCount, 0);
-			connection.destroy();
 		});
 
 		test('フォローしていない場合は怒る', async () => {
