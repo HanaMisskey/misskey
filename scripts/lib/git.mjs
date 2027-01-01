@@ -10,8 +10,6 @@ import { TextDecoder } from 'node:util';
 
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
 
-export const DEFAULT_INTEGRATION_REFS = ['origin/develop', 'develop', 'origin/master', 'master'];
-
 class GitOperationError extends Error {}
 
 /**
@@ -39,7 +37,7 @@ function describeGitFailure(error) {
  * @param {{ quiet?: boolean }} [options]
  * @returns {Buffer}
  */
-function gitBuffer(args, options = {}) {
+export function gitBuffer(args, options = {}) {
 	try {
 		return execFileSync('git', args, {
 			maxBuffer: 64 * 1024 * 1024,
@@ -90,50 +88,4 @@ export function gitPaths(args, options = {}) {
 	return decodeGitOutput(gitBuffer(args, options), `git ${args[0]}`)
 		.split('\0')
 		.filter((path) => path !== '');
-}
-
-/**
- * 指定した ref と HEAD の merge-base を取得する。
- *
- * @param {string} ref
- * @returns {string}
- */
-export function gitMergeBase(ref) {
-	try {
-		const base = gitLines(['merge-base', ref, 'HEAD'], { quiet: true })[0];
-		if (base === undefined) throw new Error('empty merge-base');
-		return base;
-	} catch (error) {
-		const detail = error instanceof Error ? ` — ${error.message}` : '';
-		throw new GitOperationError(`merge-base を解決できない: ${ref}${detail}`);
-	}
-}
-
-/**
- * 利用可能な ref のうち、HEAD に最も近い merge-base を返す。
- *
- * @param {string[]} refs
- * @returns {string}
- */
-export function findClosestMergeBase(refs) {
-	/** @type {{ base: string, distance: number }[]} */
-	const candidates = [];
-	/** @type {string[]} */
-	const failures = [];
-	for (const ref of refs) {
-		try {
-			const base = gitMergeBase(ref);
-			const distanceText = gitLines(['rev-list', '--count', `${base}..HEAD`], { quiet: true })[0];
-			const distance = Number(distanceText);
-			if (!Number.isInteger(distance)) throw new GitOperationError(`HEAD までの距離を解釈できない: ${ref}`);
-			candidates.push({ base, distance });
-		} catch (error) {
-			const detail = error instanceof Error ? error.message : String(error);
-			failures.push(detail.includes(ref) ? detail : `${ref}: ${detail}`);
-		}
-	}
-
-	candidates.sort((a, b) => a.distance - b.distance);
-	if (candidates[0] !== undefined) return candidates[0].base;
-	throw new GitOperationError(`利用可能な統合先 ref がない (${failures.join('; ')})`);
 }
