@@ -67,5 +67,5 @@
 ---
 
 策定時に参照した版は HanaMisskey/infra の `PRINCIPLES.ja.md`（`f85eb8c6ce2dfc16a154dcb8f9cc9f9e4dc0a532`）と
-cursor/plugins の pstack 0.15.51（`6806285baa693aa11896f68bdb1b9d12d54ff779`、arena・correct・no-prose）。
+cursor/plugins の pstack 0.15.51（`6806285baa693aa11896f68bdb1b9d12d54ff779`、poteto-mode・arena・swarm・correct・no-prose）。
 外部プラグインの導入や個人の会話履歴は必要ない。

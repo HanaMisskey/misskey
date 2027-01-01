@@ -3,7 +3,7 @@
 [開発原則](PRINCIPLES.ja.md)を読む。対象は HanaMisskey/misskey のフォーク。通常の統合先は `hanami`。
 PR の実際の比較元と作業ツリーを確認し、他人の差分を分ける。過去の会話や個人設定から規則を作らない。
 
-- 実装方針に複数の有力案がある機能追加では、着手前に[設計の比較](docs/hanami/arena.md)を行う。
+- 複数案がある機能追加や委譲の前に[設計比較と分担](docs/hanami/arena.md)を確認する。
 - ファイルを変更したら[変更別の検証](docs/hanami/verification.md)から必要な項目を選ぶ。調査だけの回答に出荷検査は不要。
 - 上流取り込み、コミット、Issue・PR、公開の前に[統合と公開](docs/hanami/integration.md)を確認する。
 
