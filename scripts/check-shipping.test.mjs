@@ -19,7 +19,7 @@ function fixture(t, useDefault = false) {
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
 	const env = { ...process.env };
 	for (const key in env) {
-		if (/^(GIT_|MISSKEY_)/.test(key)) delete env[key];
+		if (/^(GIT_|GITHUB_|MISSKEY_)/.test(key)) delete env[key];
 	}
 	const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
 	const write = (file, text) => {
@@ -207,7 +207,7 @@ test('CI はコミット済み内容だけを検査し、信頼した本家と�
 	const upstream = commit();
 	git('update-ref', 'refs/remotes/upstream/develop', upstream);
 	write(fr, 'name: "local"\n');
-	check(0, '--ci', '--base', initial);
+	assert.match(check(0, '--ci', '--base', initial), /Merge method: merge/);
 	commit();
 	check(1, '--ci', '--base', initial);
 });
@@ -301,4 +301,14 @@ test('自動マージでは出自不明の翻訳を拒否し、本家の版が�
 	env.MISSKEY_UPSTREAM_SHA = sha;
 	git(...merge);
 	assert.equal(git('rev-parse', 'HEAD^2'), sha);
+});
+
+test('本家との共通祖先が進んでいない独自 PR は squash を案内する', t => {
+	const { git, write, initial, check, commit, cwd, env } = fixture(t);
+	git('update-ref', 'refs/remotes/upstream/develop', initial);
+	write('local.txt', 'fork-only');
+	commit();
+	env.GITHUB_STEP_SUMMARY = join(cwd, 'summary.md');
+	assert.match(check(0, '--ci', '--base', initial), /Merge method: squash/);
+	assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /squash/);
 });

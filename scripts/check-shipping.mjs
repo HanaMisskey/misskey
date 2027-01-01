@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { statSync } from 'node:fs';
+import { appendFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execaSync } from 'execa';
 
@@ -114,6 +114,13 @@ function runChangedFileLint(changedFiles, repoRoot) {
 
 try {
 	const diff = changes(process.argv.slice(2));
+	if (diff.ci) {
+		const method = diff.upstream ? 'merge' : 'squash';
+		const reason = diff.upstream ? '本家の履歴を含むため、マージコミットで祖先を保持します。' : '本家の履歴に進展がないため、フォーク独自の変更としてまとめます。';
+		const summary = 'Merge method: ' + method + '\n\n' + reason;
+		console.log(summary);
+		if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
+	}
 	const files = diff.files.filter(file => file.kind !== 'D').map(file => file.path);
 	const lint = diff.staged || diff.ci ? { status: 0, summary: 'SKIPPED' } : runChangedFileLint(files, process.cwd());
 	console.log('Lint:', lint.summary);

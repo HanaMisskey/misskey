@@ -3,7 +3,7 @@
 ## 自動検査の対象
 
 [Hanami checks](../../.github/workflows/hanami-checks.yml) は `hanami` 向け PR と push で動く。
-PR は base と head の共通祖先、push は更新前の版と HEAD の共通祖先を基準に、コミット済みの差分を検査する。
+PR は base と GitHub の仮マージ結果の差分を検査する。push は更新前の版と HEAD の共通祖先を基準にする。
 取り込み元は HEAD と取得した本家 develop の共通祖先から求める。比較不能なら検査を失敗させる。
 
 - SPDX は[対象のソースファイル](../../scripts/check-spdx.mjs)にある既存の著作権・ライセンス表示の消失や書き換えを検出する。自動挿入はしない。
@@ -35,7 +35,7 @@ CI の ESLint は[既存のワークフロー](../../.github/workflows/lint.yml)
 
 ## 変更に該当する項目を選ぶ
 
-- **Backend**　[テスト手順](../contributing/testing.md)を参照し、隔離した接続先と `.config/test.yml` を確認する。
+- **Backend**　依存先を変更する場合は [NestJS の登録例](nestjs-di.md) を参照する。[テスト手順](../contributing/testing.md)を参照し、隔離した接続先と `.config/test.yml` を確認する。
   既存の設定を上書きしない。CI の PostgreSQL、Redis、Meilisearch、HanamiSearch のポートは
   [設定生成処理](../../.github/misskey/configure-test.mjs)で決まる。
   `pnpm --filter backend test`、`test:e2e`、`test:fed` から対象を選ぶ。
