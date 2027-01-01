@@ -1,0 +1,34 @@
+name: Hanami checks
+
+on:
+  pull_request:
+    branches: [hanami]
+  push:
+    branches: [hanami]
+
+permissions:
+  contents: read
+
+jobs:
+  fork:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch upstream history
+        run: git fetch --no-tags https://github.com/misskey-dev/misskey.git refs/heads/develop:refs/remotes/upstream/develop
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm --filter . install --frozen-lockfile --ignore-scripts
+      - name: Verify fork changes
+        env:
+          MISSKEY_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/check-shipping.mjs --ci
+      - run: node --test scripts/check-shipping.test.mjs

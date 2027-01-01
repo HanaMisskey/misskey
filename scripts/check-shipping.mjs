@@ -3,28 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// @ts-check
-/**
- * Misskey 変更の完了前検査。
- *
- * 変更ファイル lint、SPDX 自動修正と再検査、locale safety を独立して実行し、
- * 最後に終了コードを集約する。
- *
- * 使い方:
- *   node scripts/check-shipping.mjs
- *   node scripts/check-shipping.mjs --base <ref>
- *
- * 終了コード:
- *   0 = 全検査に合格 (lint 対象なしの SKIPPED を含む)
- *   1 = lint / SPDX / locale の違反
- *   2 = 引数、Git ref、コマンド起動などの理由で検査不能
- */
-
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execaSync } from 'execa';
 
-import { DEFAULT_INTEGRATION_REFS, findClosestMergeBase, gitLines, gitMergeBase, gitPaths } from './lib/git.mjs';
+import { changes, checkMigrations } from './lib/changes.mjs';
+import { checkLocales } from './lib/locales.mjs';
+import { checkSpdx } from './check-spdx.mjs';
 
 const LINT_TARGETS = [
 	{ root: 'packages/backend', pattern: /^packages\/backend\/(src|test-federation)\/.*\.ts$/ },
@@ -43,37 +28,6 @@ const LINT_TARGETS = [
 ];
 
 class OperationalError extends Error {}
-
-/**
- * 明示 ref または最も近い統合先から merge-base を選ぶ。
- *
- * @param {string | null} explicitRef
- * @returns {string}
- */
-function resolveMergeBase(explicitRef) {
-	if (explicitRef !== null) return gitMergeBase(explicitRef);
-
-	try {
-		return findClosestMergeBase(DEFAULT_INTEGRATION_REFS);
-	} catch (error) {
-		const detail = error instanceof Error ? ` — ${error.message}` : '';
-		throw new OperationalError(`統合先の merge-base を解決できない。--base <ref> または MISSKEY_BASE_REF を指定すること${detail}`);
-	}
-}
-
-/**
- * commit 済み・未commit・untracked を含む変更ファイルを列挙する。
- *
- * @param {string} base
- * @returns {string[]}
- */
-function listChangedFiles(base) {
-	return [...new Set([
-		...gitPaths(['diff', '--name-only', '-z', `${base}...HEAD`]),
-		...gitPaths(['diff', '--name-only', '-z', 'HEAD']),
-		...gitPaths(['ls-files', '--others', '--exclude-standard', '-z']),
-	])].sort();
-}
 
 /**
  * パスが存在する通常ファイルかを判定する。
@@ -153,106 +107,21 @@ function runChangedFileLint(changedFiles, repoRoot) {
 	}
 
 	if (!ran && status === 0) {
-		console.log('Lint: SKIPPED (対象ファイルなし)');
 		return { status: 0, summary: 'SKIPPED' };
 	}
 	return { status, summary: status === 0 ? 'PASS' : status === 1 ? 'FAIL' : 'ERROR' };
 }
 
-/**
- * SPDX 検査を実行し、違反時は対象内を修正して再検査する。
- *
- * @param {string} base
- * @param {string} repoRoot
- * @returns {0 | 1 | 2}
- */
-function runSpdx(base, repoRoot) {
-	try {
-		let status = normalizeStatus(runCommand(process.execPath, ['scripts/check-spdx.mjs'], repoRoot));
-		if (status !== 1) return status;
-
-		console.log('SPDX: 違反を検出。ローカル変更の欠落だけを自動修正する。');
-		const fixStatus = normalizeStatus(runCommand(process.execPath, ['scripts/check-spdx.mjs', '--fix', '--base', base], repoRoot));
-		if (fixStatus === 2) return 2;
-
-		status = normalizeStatus(runCommand(process.execPath, ['scripts/check-spdx.mjs'], repoRoot));
-		return status;
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		console.error(`SPDX: 検査不能 — ${message}`);
-		return 2;
-	}
+try {
+	const diff = changes(process.argv.slice(2));
+	const files = diff.files.filter(file => file.kind !== 'D').map(file => file.path);
+	const lint = diff.staged || diff.ci ? { status: 0, summary: 'SKIPPED' } : runChangedFileLint(files, process.cwd());
+	console.log('Lint:', lint.summary);
+	const spdx = checkSpdx(diff);
+	const locales = checkLocales(diff);
+	const migrations = checkMigrations(diff);
+	process.exitCode = Math.max(lint.status, spdx && locales && migrations ? 0 : 1);
+} catch (error) {
+	console.error('Shipping checks: 検査不能', error.message);
+	process.exitCode = 2;
 }
-
-/**
- * ja-JP.yml 以外の locale YAML 変更がないかを検査する。
- *
- * @param {string[]} changedFiles
- * @returns {0 | 1}
- */
-function runLocaleSafety(changedFiles) {
-	const badLocales = changedFiles.filter((file) => (
-		file.startsWith('locales/') &&
-		file.endsWith('.yml') &&
-		file !== 'locales/ja-JP.yml'
-	));
-	if (badLocales.length === 0) {
-		console.log('Locale safety: PASS');
-		return 0;
-	}
-	for (const file of badLocales) console.error(`forbidden locale change: ${file}`);
-	return 1;
-}
-
-/**
- * CLI 引数または環境変数から基準 ref を取り出す。
- *
- * @param {string[]} args
- * @returns {string | null | undefined}
- */
-function parseBaseRef(args) {
-	if (args.length === 0) return process.env.MISSKEY_BASE_REF || null;
-	if (args.length === 2 && args[0] === '--base' && args[1] !== '' && !args[1].startsWith('--')) return args[1];
-	return undefined;
-}
-
-/**
- * lint・SPDX・locale safety を実行し、終了コードを集約する。
- *
- * @returns {number}
- */
-function main() {
-	const baseRef = parseBaseRef(process.argv.slice(2));
-	if (baseRef === undefined) {
-		console.error('usage: node scripts/check-shipping.mjs [--base <ref>]');
-		return 2;
-	}
-
-	try {
-		const repoRoot = gitLines(['rev-parse', '--show-toplevel'])[0];
-		if (repoRoot === undefined) throw new OperationalError('git リポジトリの外で実行された');
-		process.chdir(repoRoot);
-
-		const base = resolveMergeBase(baseRef);
-		const changedFiles = listChangedFiles(base);
-		const lint = runChangedFileLint(changedFiles, repoRoot);
-		const spdxStatus = runSpdx(base, repoRoot);
-		const localeStatus = runLocaleSafety(changedFiles);
-
-		console.log('');
-		console.log('Shipping checks:');
-		console.log(`Lint:          ${lint.summary}`);
-		console.log(`SPDX:          ${spdxStatus === 0 ? 'PASS' : spdxStatus === 1 ? 'FAIL' : 'ERROR'}`);
-		console.log(`Locale safety: ${localeStatus === 0 ? 'PASS' : 'FAIL'}`);
-
-		if (lint.status === 2 || spdxStatus === 2) return 2;
-		if (lint.status === 1 || spdxStatus === 1 || localeStatus === 1) return 1;
-		return 0;
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		console.error(`Shipping checks: 検査不能 — ${message}`);
-		return 2;
-	}
-}
-
-process.exitCode = main();

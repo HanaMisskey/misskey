@@ -1,26 +1,37 @@
 # 変更別の検証
 
-## 範囲を確定する
+## 自動検査の対象
 
-リポジトリ直下で実行する。下の例は統合先が `hanami` の場合。PR では実際の base と head の版を確認する。
-比較元がない、古い、または履歴が浅く共通祖先を取れない場合は、別ブランチへ暗黙に切り替えない。
+[Hanami checks](../../.github/workflows/hanami-checks.yml) は `hanami` 向け PR と push で動く。
+PR は base と head の共通祖先、push は更新前の版と HEAD の共通祖先を基準に、コミット済みの差分を検査する。
+取り込み元は HEAD と取得した本家 develop の共通祖先から求める。比較不能なら検査を失敗させる。
 
-```sh
-git status --short --untracked-files=all
-git diff --name-status --find-renames origin/hanami...HEAD
-git diff --name-status HEAD
-git diff --check origin/hanami...HEAD
-git diff --check HEAD
-```
+- SPDX は[対象のソースファイル](../../scripts/check-spdx.mjs)にある既存の著作権・ライセンス表示の消失や書き換えを検出する。自動挿入はしない。
+  Git がコピー・改名と認識できない派生や分割の出典は人が確認する。
+- 翻訳は補完前の YAML を読み、変更された日英の `_hana` キーの有無、空値、型、置換引数を照合する。
+  本家の変更はキーごとに照合する。双方で同じキーを変更した場合は既存の独自訳を維持すると警告付きで通る。
+  独自訳を変える場合は先に別の変更として判断する。日本語以外の本家管理領域への独自編集と取り込み時の独自訳の消失を拒否する。
+- 統合済みのタイムスタンプ付き migration の編集・改名・削除を拒否する。
 
-未追跡の新規ファイルは別に読む。変更したパッケージのディレクトリで対象ファイルを指定して
-`pnpm exec eslint --quiet -- <対象パス>` を実行する。対象外の文書に製品のビルドは不要。
+## ローカルで再現する
+
+リポジトリ直下で `node scripts/check-shipping.mjs` を実行する。比較元は `--base <ref>`、
+`MISSKEY_BASE_REF`、`origin/hanami` の順に選ぶ。未追跡を含む作業ツリーを検査し、対象パッケージの ESLint も実行する。
+本家取り込み時は確認した完全 SHA を `--upstream` で指定する。CI と同じ履歴の検査は
+`node scripts/check-shipping.mjs --ci --base <baseのSHA>`。最新の `upstream/develop` が必要になる。
+検査器の回帰試験は `node --test scripts/check-shipping.test.mjs`。
+
+[pre-commit](../../.githooks/pre-commit) と [pre-merge-commit](../../.githooks/pre-merge-commit) は
+`--staged` で HEAD とインデックスを比較する。本家のマージと競合解消コミットでは
+`MISSKEY_UPSTREAM_SHA` に取り込み元の完全 SHA を指定する。フックと CI では作業ツリーの ESLint を除外する。
+CI の ESLint は[既存のワークフロー](../../.github/workflows/lint.yml)が担当する。
+
+フックを試す場合は `git -c core.hooksPath=.githooks commit` を使える。
+既存フックと競合せず `extensions.worktreeConfig` が有効な環境では、本人の許可を得て
+`git config --worktree core.hooksPath .githooks` でその作業ツリーだけに設定できる。
+元の設定がなければ `git config --worktree --unset core.hooksPath` で解除できる。
+
 文書では相対リンク、コマンドの実在、削除した手順への参照を確認する。
-
-**フォークでの注意**　`scripts/check-shipping.mjs` は SPDX を書き換え、英語の独自翻訳も拒否する。
-`scripts/check-spdx.mjs --fix` とともに自動実行しない。
-代わりに追加・移動・コピーと既存表示の差分を調べ、[開発原則](../../PRINCIPLES.ja.md)に沿って出典を確認する。
-`packages/misskey-js` の MIT 表示も区別する。以下の翻訳確認も含め、手動確認した範囲を報告する。
 
 ## 変更に該当する項目を選ぶ
 
@@ -41,13 +52,9 @@ git diff --check HEAD
 - **UI**　[既存の部品と実装手順](../contributing/frontend.md)を参照する。
   `pnpm --filter frontend test`、`pnpm --filter frontend typecheck` と実画面の操作を変更に合わせて選ぶ。
   キーボード、フォーカス、読み上げ名、無効状態を確認し、表示差が重要ならテーマや Storybook の状態も比べる。
-- **翻訳**　補完前の日英 YAML で変更した独自キーを両方向に比較する。重複、片方だけのキー、型、綴り、
-  置換引数の過不足と参照元を確認する。削除・改名では旧キーの利用箇所も調べる。
-  `pnpm --filter i18n build` で日本語から型を生成し、参照側で `pnpm --filter frontend typecheck` などを実行する。
-  対象言語で実際の表示も確認する。`pnpm --filter i18n verify` の成功だけでは照合した証拠にならない。
-  [検査処理](../../packages/i18n/scripts/verify.ts)はモジュール直下の `ja-JP` を読むが、
-  [辞書の公開先](../../packages/i18n/src/index.ts)は `locales` と `default` であり、比較がゼロ件でも成功し得る。
-  また、補完後の辞書だけでは英訳の欠落を検出できない。
+- **翻訳**　`pnpm --filter i18n build` で日本語から型を生成し、`pnpm --filter i18n verify` で
+  [補完後の辞書](../../packages/i18n/scripts/verify.ts)を検査する。参照側の型と対象言語の表示を確認する。
+  既存の未翻訳キーは変更されるまで差分検査に含まれない。
 
 終了コード、対象と実行件数を確認する。失敗、同条件の変更前にも出る失敗、未実施を区別する。
 対象ゼロやジョブ全体の成功から個々の検査の成功を推定しない。
