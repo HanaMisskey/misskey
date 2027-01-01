@@ -1,16 +1,16 @@
 # NestJS DI / module 登録パターン
 
-Misskey の backend は NestJS 11 + Fastify 5 + TypeORM 1 (PostgreSQL) + Redis の構成。DI コンテナと Repository パターンが軸。
+バックエンドで依存先を追加するときの参考資料。バージョンは [package.json](../../packages/backend/package.json) で確認する。
 
 ## アーキテクチャ
 
 - **DI コンテナ**: NestJS の `@Injectable()` サービス + Repository (TypeORM) パターン
-- **DI トークン**: [`@/di-symbols.js`](../../../../../packages/backend/src/di-symbols.ts) の `DI` から `@Inject(DI.xxx)` で注入
+- **DI トークン**: [`@/di-symbols.js`](../../packages/backend/src/di-symbols.ts) の `DI` から `@Inject(DI.xxx)` で注入
 - **ビルド**: `rolldown -c` で `built/` にバンドル。型チェックは `tsc`
 
 ## エンドポイント内での DI
 
-API endpoint は `Endpoint<typeof meta, typeof paramDef>` を extends するクラスとして書く。`@Injectable()` を付けてコンストラクタで Repository / Service を `@Inject(DI.xxx)` で注入する。
+API endpoint は `Endpoint<typeof meta, typeof paramDef>` を extends するクラスとして書く。`@Injectable()` を付けてコンストラクタで Repository には DI トークン、Service にはクラスを指定する。
 
 ```ts
 import { Inject, Injectable } from '@nestjs/common';
@@ -32,7 +32,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 }
 ```
 
-`// eslint-disable-line import/no-default-export` は Endpoint のお約束 (NestJS が default export を要求する一方で、ESLint ルールでは制約されているため)。
+`// eslint-disable-line import/no-default-export` は Endpoint のお約束 (このリポジトリのエンドポイント登録が default export を参照するため)。
 
 ## 主要 DI トークン
 
@@ -79,19 +79,9 @@ export class MyService {
 
 新規 Service を追加する場合は **module 側の `providers` 配列にも追加** する必要がある。既存 Service が `CoreModule` に登録されているか確認するのが手っ取り早い。
 
-## Module 構造
+## 登録先
 
-主要 module は以下:
-
-- **CoreModule** (`src/core/CoreModule.ts`) — Service 群を集約
-- **EndpointsModule** (`src/server/api/EndpointsModule.ts`) — endpoint-list.ts を `Object.entries()` で反復して NestJS provider (`provide: 'ep:<path>'`) を自動生成
-- **GlobalModule** (`src/GlobalModule.ts`) — Repository / Config / Redis / DataSource など低レベル依存
-- **QueueModule** (`src/core/QueueModule.ts`) — BullMQ ジョブキュー
-
-新規 endpoint 追加時に module への明示的な登録は不要 ([knowledge/endpoint-list.md](endpoint-list.md) 参照)。新規 Service 追加時は CoreModule (または該当 module) に provider 登録が必要。
-
-## 既存例 (DI / 例外処理が綺麗な参考実装)
-
-- [endpoints/notes/create.ts](../../../../../packages/backend/src/server/api/endpoints/notes/create.ts) — Service を型注入 (`NoteEntityService` / `NoteCreateService`) + `meta.errors` + `try/catch` で業務エラー変換 + 末尾 `throw err;` の二段構え
-- [endpoints/i/pin.ts](../../../../../packages/backend/src/server/api/endpoints/i/pin.ts) — `.catch(err => { ... throw err; })` で同様にエラー変換
-- [endpoints/notes/global-timeline.ts](../../../../../packages/backend/src/server/api/endpoints/notes/global-timeline.ts) — `RoleService.getUserPolicies()` で動的ポリシー判定
+API は [endpoint-list.ts](../../packages/backend/src/server/api/endpoint-list.ts) から
+[登録表](../../packages/backend/src/server/api/endpoint-registry.ts) を経て
+[ApiServerService](../../packages/backend/src/server/api/ApiServerService.ts) が読み込む。
+[変更別の検証](verification.md)で実際の経路を確認する。

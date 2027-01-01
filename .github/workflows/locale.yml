@@ -16,7 +16,6 @@ on:
 jobs:
   locale_verify:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7.0.1
         with:

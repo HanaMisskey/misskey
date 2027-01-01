@@ -55,16 +55,14 @@ function verify(expected: LocaleRecord, actual: LocaleRecord, lang: string, trac
 
 // index.tsはtsのまま動かすことを想定していない（ビルド成果物を外部に公開する）.
 // よってビルド後のものを検証する
-const locales = await import('../built/index.js');
+const { locales } = await import('../built/index.js');
 const { 'ja-JP': original, ...verifiees } = locales as unknown as Record<string, LocaleRecord>;
 
-for (const lang in verifiees) {
-	if (!Object.prototype.hasOwnProperty.call(locales, lang)) {
-		continue;
-	}
+const languages = Object.keys(verifiees);
+if (!original || languages.length === 0) throw new Error('Locale dictionaries missing');
+for (const lang of languages) {
 	verify(original, verifiees[lang], lang);
 }
+console.log('Verified locales:', languages.length);
 
-if (!valid) {
-	process.exit(1);
-}
+if (!valid) process.exitCode = 1;
